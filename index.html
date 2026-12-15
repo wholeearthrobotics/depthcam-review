@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#13251f" />
-    <meta name="description" content="Review DepthCam photos and depth maps privately in your browser." />
+    <meta name="description" content="Review DepthCam captures and depth maps from R2." />
     <title>DepthCam Review</title>
   </head>
   <body>
@@ -18,7 +18,7 @@
         <span>DepthCam <span class="brand-secondary">Review</span></span>
       </div>
       <div class="header-actions">
-        <span class="privacy">● <span>On-device review</span></span>
+        <button class="button button-header" id="return-to-r2" type="button">R2 captures</button>
         <button class="button button-header" id="open-folder" type="button">Open folder</button>
       </div>
       <input id="folder" type="file" webkitdirectory multiple hidden />
@@ -29,12 +29,13 @@
         <div class="welcome-copy">
           <p class="eyebrow"><span class="accent-dot"></span> PHOTO INTAKE</p>
           <h1 id="welcome-title">Review a capture batch</h1>
-          <p class="lede">Inspect photos alongside depth maps, mark each capture, and export a review for your team.</p>
+          <p class="lede">Browse DepthCam uploads from R2, inspect photos alongside depth maps, and export your review.</p>
           <div class="actions">
-            <button class="button button-primary" id="choose-folder" type="button">Open a capture folder <span aria-hidden="true">↗</span></button>
+            <button class="button button-primary" id="load-r2" type="button">Open R2 captures <span aria-hidden="true">↗</span></button>
+            <button class="button" id="choose-folder" type="button">Open a capture folder</button>
             <button class="button" id="open-demo" type="button">Try the demo</button>
           </div>
-          <p class="hint" id="folder-hint">Choose a DepthCam export, a folder of previews, or a folder of regular photos.</p>
+          <p class="hint">R2 captures require Cloudflare Access. Files selected from a folder stay on your device.</p>
         </div>
         <div class="illustration" aria-hidden="true">
           <div class="illustration-header"><span>01 / CAPTURE</span><span>RGB + DEPTH</span></div>
@@ -65,7 +66,7 @@
       <section id="workspace" hidden aria-labelledby="batch-name">
         <div class="batch-header">
           <div>
-            <p class="eyebrow">CAPTURE BATCH <span id="demo-label" class="badge" hidden>DEMO</span></p>
+            <p class="eyebrow">CAPTURE BATCH <span id="source-label" class="badge"></span></p>
             <h1 id="batch-name" tabindex="-1"></h1>
           </div>
           <button class="button" id="export" type="button">↓ Export review CSV</button>
@@ -86,6 +87,12 @@
                 <option value="accepted">Accepted</option>
                 <option value="rejected">Rejected</option>
               </select>
+            </div>
+            <div class="queue-filters" id="r2-filters" hidden>
+              <label class="sr-only" for="search-captures">Filter by capture ID</label>
+              <input id="search-captures" type="search" placeholder="Search date or capture ID" />
+              <label class="sr-only" for="device-filter">Filter by device</label>
+              <select id="device-filter"></select>
             </div>
             <ol id="capture-list"></ol>
             <p class="hint empty-queue" id="empty-queue" hidden>No captures match this filter.</p>
@@ -129,7 +136,7 @@
         </div>
       </section>
     </main>
-    <footer>Photos stay in your browser. Review decisions are saved on this device.</footer>
+    <footer>Reviews are saved on this device. Export a CSV to share decisions.</footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

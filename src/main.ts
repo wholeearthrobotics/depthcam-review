@@ -1,5 +1,5 @@
 import "./style.css";
-import { demoBatch, openBatch, reviewCSV, type Batch, type Capture, type Decision, type Status } from "./batch";
+import { demoBatch, loadR2Batch, openBatch, reviewCSV, type Batch, type Capture, type Decision, type Photo, type Status } from "./batch";
 
 function byId<T extends HTMLElement>(id: string) {
   return document.getElementById(id) as T;
@@ -10,6 +10,8 @@ const message = byId("message");
 const workspace = byId("workspace");
 const heading = byId("batch-name");
 const filter = byId<HTMLSelectElement>("filter");
+const deviceFilter = byId<HTMLSelectElement>("device-filter");
+const search = byId<HTMLInputElement>("search-captures");
 const queue = byId<HTMLOListElement>("capture-list");
 const viewer = byId("viewer");
 const rgb = byId<HTMLImageElement>("rgb");
@@ -28,6 +30,7 @@ let importAttempt = 0;
 let canPersist = true;
 
 const labels: Record<Status, string> = { pending: "Pending", accepted: "Accepted", rejected: "Rejected" };
+const sourceLabels: Record<Batch["source"], string> = { r2: "R2 · LIVE", folder: "LOCAL FOLDER", demo: "DEMO" };
 const storageKey = () => `depthcam-review:v1:${batch?.id}`;
 const status = (capture: Capture): Status => decisions.get(capture.id)?.status ?? "pending";
 
@@ -55,18 +58,34 @@ function viewBatch(nextBatch: Batch) {
   canPersist = saved !== null;
   decisions = saved ?? new Map();
   filter.value = "all";
-  selected = batch.captures.find((capture) => !decisions.has(capture.id)) ?? batch.captures[0];
+  search.value = "";
+  const deviceCounts = new Map<string, number>();
+  for (const { device } of batch.captures) {
+    if (device) deviceCounts.set(device, (deviceCounts.get(device) ?? 0) + 1);
+  }
+  deviceFilter.replaceChildren(
+    new Option("All devices", ""),
+    ...[...deviceCounts].map(([device, count]) => new Option(`${device.slice(0, 8)} · ${count} captures`, device)),
+  );
+  byId("r2-filters").hidden = batch.source !== "r2";
+  selected = batch.captures.find((capture) => !decisions.has(capture.id)) ?? batch.captures[0] ?? null;
   document.getElementById("welcome")!.hidden = true;
   workspace.hidden = false;
   heading.textContent = batch.name;
-  byId("demo-label").hidden = !batch.demo;
+  byId("source-label").textContent = sourceLabels[batch.source];
+  byId<HTMLButtonElement>("export").disabled = batch.captures.length === 0;
   message.textContent = saved ? "" : "Browser storage is unavailable. Export your review before you close this tab.";
   render();
   heading.focus();
 }
 
 function visibleCaptures() {
-  return batch?.captures.filter((capture) => filter.value === "all" || filter.value === status(capture)) ?? [];
+  const term = search.value.trim().toLowerCase().replaceAll("-", "");
+  return batch?.captures.filter((capture) =>
+    (filter.value === "all" || filter.value === status(capture)) &&
+    (!deviceFilter.value || capture.device === deviceFilter.value) &&
+    (!term || capture.label.toLowerCase().replaceAll("-", "").includes(term)),
+  ) ?? [];
 }
 
 function render() {
@@ -87,7 +106,7 @@ function render() {
     button.title = capture.id;
     button.setAttribute("aria-current", String(capture === selected));
     label.className = "queue-name";
-    label.textContent = capture.id;
+    label.textContent = capture.label;
     marker.className = "queue-status";
     marker.dataset.status = captureStatus;
     marker.textContent = labels[captureStatus];
@@ -107,8 +126,9 @@ function render() {
   const index = visible.indexOf(selected);
   previous.disabled = index <= 0;
   next.disabled = index < 0 || index === visible.length - 1;
-  byId("capture-position").textContent = `CAPTURE ${batch.captures.indexOf(selected) + 1} OF ${batch.captures.length}`;
-  byId("capture-name").textContent = selected.id;
+  const device = selected.device ? ` · DEVICE ${selected.device.slice(0, 8)}` : "";
+  byId("capture-position").textContent = `CAPTURE ${batch.captures.indexOf(selected) + 1} OF ${batch.captures.length}${device}`;
+  byId("capture-name").textContent = selected.label;
   const badge = byId("capture-status");
   badge.textContent = labels[status(selected)];
   badge.dataset.status = status(selected);
@@ -122,17 +142,25 @@ function render() {
   showImage(depth, "depth-missing", selected.depth, "No depth map in this capture.");
 }
 
-function showImage(image: HTMLImageElement, missingId: string, file: File | undefined, missingText: string) {
+function showImage(image: HTMLImageElement, missingId: string, file: Photo | undefined, missingText: string) {
   const missing = byId(missingId);
-  image.hidden = !file;
-  missing.hidden = !!file;
-  missing.textContent = missingText;
   if (!file) {
     image.removeAttribute("src");
+    image.hidden = true;
+    missing.textContent = missingText;
+    missing.hidden = false;
     return;
   }
-  const url = openedFiles.get(file) ?? URL.createObjectURL(file);
-  openedFiles.set(file, url);
+  let url: string;
+  if (file instanceof File) {
+    url = openedFiles.get(file) ?? URL.createObjectURL(file);
+    openedFiles.set(file, url);
+  } else {
+    url = file.url;
+  }
+  if (image.getAttribute("src") === url) return url;
+  image.hidden = false;
+  missing.hidden = true;
   image.onerror = () => {
     image.hidden = true;
     missing.textContent = "Could not open this image.";
@@ -181,7 +209,7 @@ function decide(result: Decision["status"] | null) {
       canPersist = false;
     }
   }
-  message.textContent = result ? `${selected.id}: ${labels[result].toLowerCase()}.` : `${selected.id}: decision cleared.`;
+  message.textContent = result ? `${selected.label}: ${labels[result].toLowerCase()}.` : `${selected.label}: decision cleared.`;
   if (!canPersist) message.textContent += " Could not save to browser storage. Export before closing this tab.";
 
   const index = batch.captures.indexOf(selected);
@@ -192,7 +220,22 @@ function decide(result: Decision["status"] | null) {
   if (!selected) filter.focus();
 }
 
+async function openR2() {
+  const attempt = ++importAttempt;
+  message.textContent = "Loading captures from R2…";
+  try {
+    const imported = await loadR2Batch();
+    if (attempt === importAttempt) viewBatch(imported);
+  } catch (error) {
+    if (attempt === importAttempt) {
+      const detail = error instanceof Error ? error.message : "";
+      message.textContent = detail.startsWith("Sign in") ? detail : "The R2 list could not be loaded. Reload to sign in, or try again.";
+    }
+  }
+}
+
 for (const id of ["open-folder", "choose-folder"]) byId(id).addEventListener("click", () => folder.click());
+for (const id of ["return-to-r2", "load-r2"]) byId(id).addEventListener("click", () => void openR2());
 byId("open-demo").addEventListener("click", () => {
   importAttempt++;
   viewBatch(demoBatch());
@@ -210,10 +253,13 @@ folder.addEventListener("change", async () => {
     if (attempt === importAttempt) message.textContent = error instanceof Error ? error.message : "Could not open the folder.";
   }
 });
-filter.addEventListener("change", () => {
+function updateSelection() {
   const visible = visibleCaptures();
   select(selected && visible.includes(selected) ? selected : visible[0] ?? null);
-});
+}
+filter.addEventListener("change", updateSelection);
+deviceFilter.addEventListener("change", updateSelection);
+search.addEventListener("input", updateSelection);
 previous.addEventListener("click", () => move(-1));
 next.addEventListener("click", () => move(1));
 byId("accept").addEventListener("click", () => decide("accepted"));
@@ -237,9 +283,10 @@ window.addEventListener("storage", (event) => {
   const saved = readDecisions();
   if (!saved) return;
   decisions = saved;
-  const visible = visibleCaptures();
-  select(selected && visible.includes(selected) ? selected : visible[0] ?? null);
+  updateSelection();
 });
+
+if (location.protocol === "https:") void openR2();
 document.addEventListener("keydown", (event) => {
   if (!selected || event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
   if (!(event.target instanceof HTMLElement) || !viewer.contains(event.target)) return;

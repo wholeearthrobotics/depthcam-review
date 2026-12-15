@@ -1,8 +1,8 @@
 # DepthCam Review
 
-A Vite site for checking DepthCam deliveries. Open a local capture folder, compare color photos with depth maps, and accept or reject each capture. Rejections require a reason. **Export review CSV** includes every capture, including those still pending.
+A Vite site for checking DepthCam deliveries. It lists the captures in the `depthcam-captures` R2 bucket after Cloudflare Access sign-in. Filter by capture date or device, compare color photos with depth maps, and accept or reject each capture. Rejections require a reason. **Export review CSV** includes every capture in the list, including those still pending.
 
-Photos stay on the reviewer's device. The website has no upload endpoint, analytics, or access to R2. Decisions are saved in that browser; reopen the same folder to resume. Export the CSV to share results or keep a backup.
+The Worker streams color and depth images through authenticated read-only endpoints. It does not serve RAW files or capture metadata. Locally selected folders are processed in the browser without uploading files. Decisions are saved in the browser; reopen the same folder or R2 list to resume. Export the CSV to share results or keep a backup.
 
 ## Folder formats
 
@@ -22,7 +22,7 @@ npm run dev
 npm run build
 ```
 
-Deploy the static build to Cloudflare Workers using an authorized account:
+Deploy to Cloudflare Workers using an authorized account. For a different deployment, protect the site's hostname with a Cloudflare Access application, set its team URL and audience in `wrangler.jsonc`, and bind the intended R2 bucket. The Worker checks the Access token before listing or reading images.
 
 ```sh
 CLOUDFLARE_ACCOUNT_ID=<account-id> npm run deploy

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "wrangler types && tsc --noEmit && tsc --project tsconfig.worker.json",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "deploy": "npm run build && wrangler deploy"
@@ -13,5 +13,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "wrangler": "^4.173.1"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
   }
 }

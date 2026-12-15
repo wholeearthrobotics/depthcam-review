@@ -1,9 +1,31 @@
-export type Capture = { id: string; rgb: File; depth?: File };
-export type Batch = { id: string; name: string; captures: Capture[]; demo?: boolean };
+import type { R2Capture } from "./r2-captures";
+
+export type Photo = File | { name: string; url: string };
+export type Capture = { id: string; label: string; rgb: Photo; depth?: Photo; device?: string };
+export type Batch = { id: string; name: string; captures: Capture[]; source: "r2" | "folder" | "demo" };
 export type Decision = { status: "accepted" | "rejected"; note: string };
 export type Status = Decision["status"] | "pending";
 
 type CaptureFiles = { rgb?: File; depth?: File; depthColor?: File };
+
+export async function loadR2Batch(): Promise<Batch> {
+  const response = await fetch("/api/captures");
+  if (response.status === 401 || response.status === 403) throw new Error("Sign in through Cloudflare Access to open the R2 list.");
+  if (!response.ok) throw new Error("The R2 capture list could not be loaded.");
+  const rows: R2Capture[] = await response.json();
+  const captures = rows.map(({ device, capture, rgb, depth }) => {
+    const id = `${device}/${capture}`;
+    const path = `/api/images/${id}/`;
+    return {
+      id,
+      label: capture,
+      device,
+      rgb: { name: rgb, url: path + rgb },
+      depth: depth ? { name: depth, url: path + depth } : undefined,
+    };
+  });
+  return { id: "r2-captures", name: "DepthCam captures", captures, source: "r2" };
+}
 
 export async function openBatch(files: File[]): Promise<Batch> {
   const captures = new Map<string, CaptureFiles>();
@@ -37,14 +59,14 @@ export async function openBatch(files: File[]): Promise<Batch> {
   }
 
   const usable = [...captures].flatMap(([id, { rgb, depth, depthColor }]) =>
-    rgb ? [{ id, rgb, depth: depthColor ?? depth }] : [],
+    rgb ? [{ id, label: id, rgb, depth: depthColor ?? depth }] : [],
   ).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true }));
   if (!usable.length) throw new Error("No color photos found. Open a folder with JPEG, PNG, or WebP images.");
 
   const fingerprint = JSON.stringify(usable.map(({ id, rgb }) => [id, rgb.size, rgb.lastModified]));
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint));
   const id = [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  return { id, name, captures: usable };
+  return { id, name, captures: usable, source: "folder" };
 }
 
 export function demoBatch(): Batch {
@@ -69,11 +91,12 @@ export function demoBatch(): Batch {
     const id = `demo-${String(index + 1).padStart(2, "0")}`;
     return {
       id,
+      label: id,
       rgb: new File([photo], `${id}-rgb.svg`, { type: "image/svg+xml" }),
       depth: new File([depth], `${id}-depth.svg`, { type: "image/svg+xml" }),
     };
   });
-  return { id: "illustrated-demo", name: "Sample capture batch", captures, demo: true };
+  return { id: "illustrated-demo", name: "Sample capture batch", captures, source: "demo" };
 }
 
 export function reviewCSV(batch: Batch, decisions: Map<string, Decision>) {

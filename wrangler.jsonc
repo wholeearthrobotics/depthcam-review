@@ -1,10 +1,25 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "depthcam-review",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-14",
   "workers_dev": true,
   "preview_urls": false,
   "assets": {
-    "directory": "./dist"
-  }
+    "directory": "./dist",
+    "run_worker_first": ["/api/*"]
+  },
+  "vars": {
+    "ACCESS_ISSUER": "https://wholeearthrobotics.cloudflareaccess.com",
+    "ACCESS_AUDIENCE": "dec1052a73803ffd4621d3983c2d2218116190cde42582c874212596da8cee8d"
+  },
+  "observability": {
+    "enabled": true
+  },
+  "r2_buckets": [
+    {
+      "binding": "CAPTURES",
+      "bucket_name": "depthcam-captures"
+    }
+  ]
 }
