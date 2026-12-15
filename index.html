@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#13251f" />
+    <meta name="description" content="Review DepthCam photos and depth maps privately in your browser." />
+    <title>DepthCam Review</title>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="brand">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#d9ecad"/>
+          <path d="M15 11h6l2 3h4v11H9V14h4l2-3Z" fill="none" stroke="#13251f" stroke-width="1.7" stroke-linejoin="round"/>
+          <circle cx="18" cy="19.5" r="3.5" fill="none" stroke="#13251f" stroke-width="1.7"/>
+        </svg>
+        <span>DepthCam <span class="brand-secondary">Review</span></span>
+      </div>
+      <div class="header-actions">
+        <span class="privacy">● <span>On-device review</span></span>
+        <button class="button button-header" id="open-folder" type="button">Open folder</button>
+      </div>
+      <input id="folder" type="file" webkitdirectory multiple hidden />
+    </header>
+
+    <main>
+      <section class="welcome" id="welcome" aria-labelledby="welcome-title">
+        <div class="welcome-copy">
+          <p class="eyebrow"><span class="accent-dot"></span> PHOTO INTAKE</p>
+          <h1 id="welcome-title">Review a capture batch</h1>
+          <p class="lede">Inspect photos alongside depth maps, mark each capture, and export a review for your team.</p>
+          <div class="actions">
+            <button class="button button-primary" id="choose-folder" type="button">Open a capture folder <span aria-hidden="true">↗</span></button>
+            <button class="button" id="open-demo" type="button">Try the demo</button>
+          </div>
+          <p class="hint" id="folder-hint">Choose a DepthCam export, a folder of previews, or a folder of regular photos.</p>
+        </div>
+        <div class="illustration" aria-hidden="true">
+          <div class="illustration-header"><span>01 / CAPTURE</span><span>RGB + DEPTH</span></div>
+          <svg viewBox="0 0 420 260" role="presentation">
+            <defs>
+              <pattern id="grid" width="23" height="23" patternUnits="userSpaceOnUse"><path d="M0 23V0H23" fill="none" stroke="#476258" stroke-opacity=".34"/></pattern>
+              <linearGradient id="fruit" x2=".9" y2="1"><stop stop-color="#f6b65a"/><stop offset="1" stop-color="#d75c2c"/></linearGradient>
+              <linearGradient id="contour" x2="1" y2="1"><stop stop-color="#d0f0ad"/><stop offset=".55" stop-color="#62b6ac"/><stop offset="1" stop-color="#527eae"/></linearGradient>
+            </defs>
+            <rect fill="url(#grid)" x="0" y="0" width="420" height="260"/>
+            <path d="M39 67V39h28m286 0h28v28M39 193v28h28m286 0h28v-28" fill="none" stroke="#d3e6bb" stroke-width="2"/>
+            <path d="M210 42v175" stroke="#88a398" stroke-dasharray="4 6"/>
+            <path d="M81 72Q152 92 158 144" fill="none" stroke="#a6c177" stroke-width="6"/>
+            <path d="M134 97Q87 103 92 67q32-4 42 30m11 9q13-40 53-30-12 31-53 30" fill="#79a655"/>
+            <circle cx="153" cy="152" r="43" fill="url(#fruit)"/><circle cx="118" cy="171" r="20" fill="#ec8a3c"/>
+            <g fill="none" stroke="url(#contour)">
+              <ellipse cx="289" cy="150" rx="55" ry="60"/><ellipse cx="291" cy="151" rx="45" ry="49"/><ellipse cx="294" cy="152" rx="35" ry="39"/><ellipse cx="296" cy="153" rx="25" ry="29"/><ellipse cx="297" cy="154" rx="15" ry="19"/>
+              <path d="M249 97q7-23 37-30t44 16"/>
+            </g>
+            <circle cx="297" cy="154" r="3.5" fill="#d9ecad"/>
+          </svg>
+          <div class="illustration-footer"><span><i></i> COLOR PHOTO</span><span><i></i> LIDAR DEPTH</span></div>
+        </div>
+      </section>
+
+      <p class="message" id="message" role="status"></p>
+
+      <section id="workspace" hidden aria-labelledby="batch-name">
+        <div class="batch-header">
+          <div>
+            <p class="eyebrow">CAPTURE BATCH <span id="demo-label" class="badge" hidden>DEMO</span></p>
+            <h1 id="batch-name" tabindex="-1"></h1>
+          </div>
+          <button class="button" id="export" type="button">↓ Export review CSV</button>
+        </div>
+        <div class="metrics" aria-label="Batch totals">
+          <div><span>Received</span><strong id="total"></strong></div>
+          <div><span>Pending</span><strong id="pending-total"></strong></div>
+          <div><span>Accepted</span><strong id="accepted-total" class="metric-accepted"></strong></div>
+          <div><span>Rejected</span><strong id="rejected-total" class="metric-rejected"></strong></div>
+        </div>
+        <div class="review-layout">
+          <aside class="queue card" aria-labelledby="queue-title">
+            <div class="card-header">
+              <h2 id="queue-title">Captures</h2>
+              <select id="filter" aria-label="Filter captures">
+                <option value="all">All</option>
+                <option value="pending">Pending</option>
+                <option value="accepted">Accepted</option>
+                <option value="rejected">Rejected</option>
+              </select>
+            </div>
+            <ol id="capture-list"></ol>
+            <p class="hint empty-queue" id="empty-queue" hidden>No captures match this filter.</p>
+          </aside>
+          <section class="viewer card" id="viewer" aria-labelledby="capture-name" tabindex="0">
+            <div class="card-header viewer-header">
+              <div>
+                <p class="eyebrow" id="capture-position"></p>
+                <h2 id="capture-name"></h2>
+              </div>
+              <div class="navigation">
+                <button class="button icon-button" id="previous" type="button" aria-label="Previous capture">←</button>
+                <button class="button icon-button" id="next" type="button" aria-label="Next capture">→</button>
+              </div>
+            </div>
+            <div class="image-panes" id="image-panes">
+              <figure>
+                <figcaption>01 <span>Color photo</span><a id="full-size" target="_blank" rel="noopener">Full size ↗</a></figcaption>
+                <div class="image-box"><img id="rgb" alt="Selected color photo" /><p id="rgb-missing" hidden>Could not open this image.</p></div>
+              </figure>
+              <figure>
+                <figcaption>02 <span>Depth map</span></figcaption>
+                <div class="image-box"><img id="depth" alt="Selected depth map" /><p id="depth-missing" hidden></p></div>
+              </figure>
+            </div>
+            <div class="decision">
+              <div class="decision-head">
+                <h2>Review decision</h2>
+                <span class="badge" id="capture-status"></span>
+              </div>
+              <label for="note">Notes <span>(required to reject)</span></label>
+              <textarea id="note" rows="2" maxlength="500" placeholder="For example: motion blur, or fruit stem not visible"></textarea>
+              <p class="field-error" id="note-error" role="alert" hidden>Enter a reason before rejecting.</p>
+              <div class="decision-actions">
+                <button class="button button-primary" id="accept" type="button">✓ Accept <kbd>A</kbd></button>
+                <button class="button button-reject" id="reject" type="button">× Reject <kbd>R</kbd></button>
+                <button class="button button-clear" id="clear" type="button">Clear decision</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+    <footer>Photos stay in your browser. Review decisions are saved on this device.</footer>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
